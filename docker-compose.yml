@@ -13,7 +13,7 @@ services:
 
   backend:
     build: ./backend
-    image: aryan0826/bookstore-backend:1.0.0
+    image: aryan0826/bookstore-backend:1.0.1
     environment:
       PORT: "3000"
       DATABASE_URL: postgresql://bookstore:change-me@db:5432/bookstore
