@@ -12,7 +12,7 @@
   - Backend: `aryan0826/bookstore-backend:1.0.1` (https://hub.docker.com/r/aryan0826/bookstore-backend)
   - Frontend: `aryan0826/bookstore-frontend:1.0.0` (https://hub.docker.com/r/aryan0826/bookstore-frontend)
   - Database: `postgres:16-alpine`
-- **Application URL:** http://localhost:8080 (via `kubectl port-forward -n bookstore svc/frontend 8080:80`; NodePort `30080` via `minikube -p bookstore service frontend -n bookstore --url`)
+- **Application URL:** http://localhost:8000 (via `kubectl port-forward -n bookstore svc/frontend 8000:80`; any free local port, e.g. 8000; NodePort `30080` via `minikube -p bookstore service frontend -n bookstore --url`)
 - **Monitoring URLs:**
   - Prometheus: http://localhost:9090 (`kubectl port-forward -n monitoring svc/monitoring-kube-prometheus-prometheus 9090:9090`)
   - Grafana: http://localhost:3002 (`kubectl port-forward -n monitoring svc/monitoring-grafana 3002:80`, login `admin` / `bookstore-admin`)
@@ -23,4 +23,4 @@
 - **Q2 Part A (Prometheus):** Verified `prom-client` `/metrics` (`http_requests_total{method,route,status_code}` + default process metrics), installed `kube-prometheus-stack` via Helm (`monitoring/kube-prometheus-stack-values.yaml`), created `ServiceMonitor` (`monitoring/servicemonitor-backend.yaml`), confirmed backend target `UP`, and ran & documented all 3 PromQL queries (`docs/PROMQL.md`).
 - **Q2 Part B (Grafana Dashboard):** Provisioned the 4-panel **Online Bookstore Monitoring** dashboard via ConfigMap (`monitoring/grafana-dashboard-configmap.yaml`) showing HTTP request rate, requests by status code, backend CPU usage, and backend Pod readiness (`kube-state-metrics`), and exported `monitoring/grafana-dashboard.json`.
 - **Q2 Part C (Alerting):** Created Grafana alert rule **Bookstore High 5xx Error Rate** (`> 5%` for `2m`, `30s` interval, `clamp_min(..., 0.001)` minimum-traffic guard, exported to `monitoring/grafana-alert-rule.json`), tested real HTTP 500 generation by scaling Postgres to `0` (`Normal -> Pending -> Firing`), and restored Postgres and `Normal` state.
-- **Q2 Part D (Documentation & Evidence):** Added comprehensive `README.md`, `docs/ANALYSIS.md`, `docs/PROMQL.md`, `docs/PR_DESCRIPTION.md`, and saved command-output evidence in `docs/evidence/`.
+- **Q2 Part D (Documentation & Evidence):** Added comprehensive `README.md`, `docs/ANALYSIS.md`, `docs/PROMQL.md`, `docs/PR_DESCRIPTION.md`, command-output logs in `docs/evidence/`, and project documentation & screenshots (`docs/Aryan_singh_project_documentation_Online Bookstore.docx` and `docs/Aryan_singh_project_documentation_Online Bookstore.pdf`).

@@ -1,14 +1,18 @@
 # Online Bookstore — Kubernetes Deployment & Monitoring (SSED AI316B Set A)
 
+- **Student:** Aryan Singh
+- **University Roll Number:** 202401100300071
+- **Fork Repository:** https://github.com/Aryansingh-ai/SSED-ESE-Set-A
+
 Production-style containerization, Kubernetes deployment, Prometheus instrumentation, Grafana dashboarding, and 5xx alerting for the **Online Bookstore** full-stack application (`React + Vite`, `Node.js + Express`, `PostgreSQL`).
 
 ## Architecture
 
 ```
 Browser / curl / hey
-   │  http://localhost:8080 (kubectl port-forward svc/frontend 8080:80)
+   │  http://localhost:8000 (kubectl port-forward svc/frontend 8000:80; any free local port, e.g. 8000)
    ▼
-[frontend Deployment] (nginx:1.27-alpine, NodePort 30080)
+[frontend Deployment] (aryan0826/bookstore-frontend:1.0.0, nginx:1.27-alpine, NodePort 30080)
    ├── /          -> React SPA static bundle
    ├── /api/*     -> proxy_pass http://backend:3000/api/
    ├── /health    -> proxy_pass http://backend:3000/health
@@ -25,7 +29,7 @@ Monitoring (namespace: monitoring)
    │     ├── scrapes ServiceMonitor bookstore-backend-monitor -> backend:3000/metrics
    │     ├── scrapes kubelet cAdvisor -> container_cpu_usage_seconds_total
    │     └── scrapes kube-state-metrics -> kube_pod_status_ready
-   └── Grafana (:3002 via port-forward)
+   └── Grafana (http://localhost:3002 via port-forward)
          ├── Dashboard: "Online Bookstore Monitoring" (4 panels)
          └── Alert Rule: "Bookstore High 5xx Error Rate" (>5% for 2m)
 ```
@@ -34,7 +38,7 @@ Monitoring (namespace: monitoring)
 
 | Component | Image | Docker Hub Registry Link |
 |---|---|---|
-| Backend API | `aryan0826/bookstore-backend:1.0.1` (`1.0.0` initial) | https://hub.docker.com/r/aryan0826/bookstore-backend |
+| Backend API | `aryan0826/bookstore-backend:1.0.1` | https://hub.docker.com/r/aryan0826/bookstore-backend |
 | Frontend UI | `aryan0826/bookstore-frontend:1.0.0` | https://hub.docker.com/r/aryan0826/bookstore-frontend |
 | Database | `postgres:16-alpine` | https://hub.docker.com/_/postgres |
 
@@ -96,11 +100,11 @@ kubectl apply -f monitoring/grafana-dashboard-configmap.yaml
 
 ## Access URLs & Port-Forward Commands
 
-> **Note:** With the Minikube Docker driver on WSL2, NodePort `30080` and Ingress require a tunnel (`minikube service` or `kubectl port-forward`).
+> **Note:** With the Minikube Docker driver on WSL2, NodePort `30080` and Ingress require a tunnel (`minikube service` or `kubectl port-forward`). You can bind the Bookstore frontend to **any free local port, e.g. 8000** (screenshots use port `8000`).
 
 | Service | Port-Forward Command | Local URL | Credentials |
 |---|---|---|---|
-| **Bookstore Frontend** | `kubectl port-forward -n bookstore svc/frontend 8080:80` | http://localhost:8080 | — |
+| **Bookstore Frontend** | `kubectl port-forward -n bookstore svc/frontend 8000:80` *(any free local port, e.g. 8000)* | http://localhost:8000 | — |
 | **Bookstore NodePort (alt)** | `minikube -p bookstore service frontend -n bookstore --url` | Printed tunnel URL (`:30080`) | — |
 | **Prometheus** | `kubectl port-forward -n monitoring svc/monitoring-kube-prometheus-prometheus 9090:9090` | http://localhost:9090 | — |
 | **Grafana** | `kubectl port-forward -n monitoring svc/monitoring-grafana 3002:80` | http://localhost:3002 | `admin` / `bookstore-admin` |
@@ -114,16 +118,16 @@ kubectl apply -f monitoring/grafana-dashboard-configmap.yaml
 ```bash
 kubectl get pods,svc,pvc,hpa -n bookstore
 
-# With frontend port-forwarded on :8080
-curl -sf http://localhost:8080/health
-curl -sf http://localhost:8080/api/books | jq .
-curl -sf -X POST http://localhost:8080/api/orders \
+# With frontend port-forwarded on any free local port, e.g. 8000
+curl -sf http://localhost:8000/health
+curl -sf http://localhost:8000/api/books | jq .
+curl -sf -X POST http://localhost:8000/api/orders \
   -H "Content-Type: application/json" -d '{"bookIds":[1]}' | jq .
 
 # Persistence test across PostgreSQL pod recreation
 kubectl delete pod -n bookstore -l app=postgres
 kubectl rollout status deploy/postgres -n bookstore
-curl -sf http://localhost:8080/api/books | jq .
+curl -sf http://localhost:8000/api/books | jq .
 ```
 
 ### Q2 Verification (Metrics, Prometheus, Dashboard, Alert)
@@ -137,9 +141,9 @@ curl -sf http://localhost:9090/api/v1/targets \
   | jq '.data.activeTargets[] | select(.labels.namespace=="bookstore") | {scrapePool, health, scrapeUrl}'
 
 # 3. Generate traffic (200, 201, 404)
-hey -n 120 -c 10 http://localhost:8080/api/books
-hey -n 40 -c 5 -m POST -T "application/json" -d '{"bookIds":[1]}' http://localhost:8080/api/orders
-hey -n 10 -c 2 http://localhost:8080/api/nonexistent
+hey -n 120 -c 10 http://localhost:8000/api/books
+hey -n 40 -c 5 -m POST -T "application/json" -d '{"bookIds":[1]}' http://localhost:8000/api/orders
+hey -n 10 -c 2 http://localhost:8000/api/nonexistent
 ```
 
 ## PromQL Queries & Explanations
@@ -179,15 +183,15 @@ hey -n 10 -c 2 http://localhost:8080/api/nonexistent
 - **Controlled 5xx Test & Restore:**
   ```bash
   kubectl scale deploy/postgres --replicas=0 -n bookstore
-  hey -z 165s -c 1 -q 1 http://localhost:8080/api/books
-  # Observe Normal -> Pending -> Firing in Grafana (/alerting/list), then restore:
+  hey -z 165s -c 1 -q 1 http://localhost:8000/api/books
+  # Observe Normal -> Pending -> Firing in Grafana (http://localhost:3002/alerting/list), then restore:
   kubectl scale deploy/postgres --replicas=1 -n bookstore
   kubectl rollout status deploy/postgres -n bookstore
   ```
 
 ## Troubleshooting
 
-- **NodePort `30080` / Ingress unreachable directly:** Minikube's `docker` driver runs inside a bridge network on WSL2. Use `kubectl port-forward -n bookstore svc/frontend 8080:80` or `minikube -p bookstore service frontend -n bookstore --url` (or `minikube -p bookstore tunnel` for `k8s/07-ingress.yaml`).
+- **NodePort `30080` / Ingress unreachable directly:** Minikube's `docker` driver runs inside a bridge network on WSL2. Use `kubectl port-forward -n bookstore svc/frontend 8000:80` (any free local port, e.g. `8000`) or `minikube -p bookstore service frontend -n bookstore --url` (or `minikube -p bookstore tunnel` for `k8s/07-ingress.yaml`).
 - **Docker Hub `429 Too Many Requests` inside Minikube:** Preload locally cached base/app images with `minikube -p bookstore image load <image>` (`imagePullPolicy: IfNotPresent` is set on all Deployments).
 - **HPA `<unknown>` initially:** `k8s/08-hpa.yaml` requires `metrics-server` (`minikube -p bookstore addons enable metrics-server`) and takes ~60s after pod startup before reporting CPU utilization.
 
@@ -203,4 +207,5 @@ hey -n 10 -c 2 http://localhost:8080/api/nonexistent
 | PromQL Queries & Explanations | `docs/PROMQL.md`, `docs/evidence/step4-promql.txt` |
 | Grafana Dashboard Provisioning & JSON Export | `monitoring/grafana-dashboard-configmap.yaml`, `monitoring/grafana-dashboard.json` |
 | Grafana Alert Rule Definition | `monitoring/grafana-alert-rule.json` |
-| Analysis, Evidence Logs & PR Description | `docs/ANALYSIS.md`, `docs/evidence/step*.txt`, `docs/PR_DESCRIPTION.md` |
+| Project Documentation & Screenshot Evidence (Word + PDF) | `docs/Aryan_singh_project_documentation_Online Bookstore.docx`, `docs/Aryan_singh_project_documentation_Online Bookstore.pdf` |
+| Analysis, CLI Evidence Logs & PR Description | `docs/ANALYSIS.md`, `docs/evidence/step*.txt`, `docs/PR_DESCRIPTION.md` |
